@@ -296,6 +296,50 @@ it_can_find_successive_branches_with_multiple_commits_with_redis() {
   fi
 }
 
+it_sorts_branches_by_semver_highest_first() {
+  local repo=$(init_repo)
+
+  # Create release branches with different versions
+  local ref1=$(make_commit_to_branch $repo "release/1.0.0")
+  local ref2=$(make_commit_to_branch $repo "release/2.0.0")
+  local ref3=$(make_commit_to_branch $repo "release/1.5.0")
+
+  # With semver sort, the highest version (release/2.0.0) should always be returned first
+  # regardless of commit hash ordering
+  local result=$(test_check uri $repo branches 'release/.*' sort semver sort_prefix 'release/')
+
+  local returned_branch=$(echo "$result" | jq -r '.[0].ref' | sed 's/^[0-9a-f]*://' | awk '{print $1}')
+
+  if [ "$returned_branch" != "release/2.0.0" ] ; then
+    echo "Expected release/2.0.0 to be returned first, got: $returned_branch"
+    return 1
+  fi
+
+  echo "Correctly returned release/2.0.0 (highest semver) first"
+}
+
+it_sorts_mixed_release_hotfix_branches_by_semver() {
+  local repo=$(init_repo)
+
+  # Create mixed release and hotfix branches
+  local ref1=$(make_commit_to_branch $repo "release/1.0.0")
+  local ref2=$(make_commit_to_branch $repo "hotfix/1.0.1")
+  local ref3=$(make_commit_to_branch $repo "release/2.0.0")
+  local ref4=$(make_commit_to_branch $repo "hotfix/2.0.1")
+
+  # With semver sort and prefix stripping, hotfix/2.0.1 (version 2.0.1) should be first
+  local result=$(test_check uri $repo branches '(release|hotfix)/.*' sort semver sort_prefix '(release|hotfix)/')
+
+  local returned_branch=$(echo "$result" | jq -r '.[0].ref' | sed 's/^[0-9a-f]*://' | awk '{print $1}')
+
+  if [ "$returned_branch" != "hotfix/2.0.1" ] ; then
+    echo "Expected hotfix/2.0.1 to be returned first (highest semver 2.0.1), got: $returned_branch"
+    return 1
+  fi
+
+  echo "Correctly returned hotfix/2.0.1 (highest semver 2.0.1) first"
+}
+
 # --- RUN TESTS ---
 
 run it_can_perform_initial_check
@@ -308,3 +352,5 @@ run it_can_find_successive_branches_with_multiple_commits
 run it_ignores_branches_with_only_skip_commits
 run it_can_find_branches_that_has_multiple_commits_with_latest_being_skipped
 run it_can_find_successive_branches_with_multiple_commits_with_redis
+run it_sorts_branches_by_semver_highest_first
+run it_sorts_mixed_release_hotfix_branches_by_semver

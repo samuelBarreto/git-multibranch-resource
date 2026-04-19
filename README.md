@@ -36,6 +36,17 @@ Tracks the commits in a [git](http://git-scm.com/) repository.
 * `ignore_branches`: *Optional.* Used in conjunction with and applied after
   the `branches` pattern.  See example for common use case.
 
+* `sort`: *Optional.* When set to `semver`, branches matched by the
+  `branches` pattern will be sorted by semantic version (highest first)
+  before processing. This ensures the branch with the highest version
+  number is always checked first. Only meaningful in multi-branch mode.
+
+* `sort_prefix`: *Optional.* Used in conjunction with `sort: semver`. A
+  regex pattern that is stripped from the branch name before extracting
+  the version for comparison. For example, `(release|hotfix)/` would
+  strip the prefix from `release/2.0.0` and `hotfix/1.0.1` to compare
+  `2.0.0` vs `1.0.1`.
+
 * `redis`: *Optional.*  Contains the information required to use a specified
   Redis server to store multibranch historic references so that they don't
   clutter up the ref lines.  It consists of the following subkeys:
@@ -100,6 +111,19 @@ resources:
     uri: git@github.com:my-org/my-repo.git
     branches: '.*'
     ignore_branches: '(master|deploy)'
+```
+
+Detecting the highest version release or hotfix branch first
+
+``` yaml
+resources:
+- name: my-releases
+  type: git-multibranch
+  source:
+    uri: git@github.com:my-org/my-repo.git
+    branches: '(release|hotfix)/\d+\.\d+\.\d+'
+    sort: semver
+    sort_prefix: '(release|hotfix)/'
 ```
 
 ## Behavior

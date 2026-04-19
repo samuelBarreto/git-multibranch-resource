@@ -192,6 +192,22 @@ test_check() {
         }")"
         shift;;
 
+      "sort" )
+        addition="$(jq -n "{
+          source: {
+            sort: $(echo "$1" | jq -R '.')
+          }
+        }")"
+        shift;;
+
+      "sort_prefix" )
+        addition="$(jq -n "{
+          source: {
+            sort_prefix: $(echo "$1" | jq -R '.')
+          }
+        }")"
+        shift;;
+
       "redis" )
         addition="$(jq -n "{
           source: {

@@ -26,6 +26,8 @@ ignore_branches=$(jq -r '.source.ignore_branches // ""' < $payload)
 paths="$(jq -r '(.source.paths // ["."])[]' < $payload)" # those "'s are important
 ignore_paths="$(jq -r '":!" + (.source.ignore_paths // [])[]' < $payload)" # these ones too
 last_refs=$(jq -r '.version.ref // ""' < $payload)
+sort_mode=$(jq -r '.source.sort // ""' < $payload)
+sort_prefix=$(jq -r '.source.sort_prefix // ""' < $payload)
 
 ## Redis stuff to support cleaner multibranch behaviour
 redis_host=$(jq -r '.source.redis.host // ""' < $payload)
@@ -73,6 +75,29 @@ filter_branches() {
   fi
 
   echo "$branch_refs"
+}
+
+sort_branches_semver() {
+  # When sort mode is semver, strip the prefix from branch names,
+  # sort by major.minor.patch descending, then restore original format.
+  # This ensures the highest version is processed first.
+  if [ "$sort_mode" = "semver" ] ; then
+    local input="$(cat)"
+    if [ -n "$sort_prefix" ] ; then
+      echo "$input" | \
+        awk -F: -v prefix="$sort_prefix" '{
+          branch = $2;
+          ver = branch;
+          gsub(prefix, "", ver);
+          print ver "\t" $0
+        }' | sort -t. -k1,1rn -k2,2rn -k3,3rn | \
+        cut -f2
+    else
+      echo "$input"
+    fi
+  else
+    cat
+  fi
 }
 
 get_refs() {
@@ -128,7 +153,8 @@ get_branch_refs() {
        grep -e '^[0-9a-f]\{40\}:' | \
        sort -t: -k1 | grep ":origin/" | \
        sed -e 's/:origin\//:/' | \
-       filter_branches)"
+       filter_branches | \
+       sort_branches_semver)"
 
   # Find the first branch that has a different ref
   for branch_and_ref in $current_branches ; do
